@@ -36,7 +36,7 @@ export default function SignIn() {
   };
 
   const sendCode = async () => {
-    if (!EMAIL_RE.test(email.trim())) return Alert.alert('Email', staff ? `Enter your @${STAFF_DOMAIN} email address.` : 'Enter the email address the school office has on file.');
+    if (!EMAIL_RE.test(email.trim())) return Alert.alert('Email', staff ? `Enter your @${STAFF_DOMAIN} email address.` : 'Enter your personal email, the one you get school emails at.');
     if (staff && !email.trim().toLowerCase().endsWith(`@${STAFF_DOMAIN}`)) return Alert.alert('Email', `Use your @${STAFF_DOMAIN} school email.`);
     try {
       setBusy('code');
@@ -56,7 +56,7 @@ export default function SignIn() {
         <H>{staff ? 'ZCS staff sign in' : 'Sign in'}</H>
         <T tone="tx2" style={{ marginBottom: 12 }}>
           {staff ? `Enter your @${STAFF_DOMAIN} email and we'll send you a 6-digit code. No password needed.`
-            : 'Use the email the school office has on file for your family. No password needed.'}
+            : 'Use your personal email, the same one you get school emails at. No password needed.'}
         </T>
         <Text nativeID="emailLabel" style={{ fontSize: 13, fontWeight: '600', color: c.tx2 }}>Email</Text>
         <TextInput

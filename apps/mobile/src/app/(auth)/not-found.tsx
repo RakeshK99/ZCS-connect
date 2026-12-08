@@ -42,7 +42,7 @@ export default function NotFound() {
         <H>{fromFound ? 'Let the office know' : "We couldn't find your family"}</H>
         <T tone="tx2" style={{ lineHeight: 24 }}>
           {fromFound ? 'If a child is missing or something looks wrong, the office can fix it on the roster.' : (
-            <><Text style={{ color: c.tx, fontWeight: '600' }}>{email}</Text> isn't linked to a student on the ZCS roster yet. The office can connect it for you.</>
+            <><Text style={{ color: c.tx, fontWeight: '600' }}>{email}</Text> isn't linked to a student on the ZCS roster yet. If you get school emails at a different address, try that one. Or send a request and the office will connect you.</>
           )}
         </T>
         {sent ? (
@@ -51,7 +51,7 @@ export default function NotFound() {
           </Notice>
         ) : null}
         <View style={{ flex: 1 }} />
-        {!sent ? <Button label={fromFound ? 'Ask the office to check' : 'Ask the office to connect me'} height={56} loading={busy} onPress={request} /> : null}
+        {!sent ? <Button label={fromFound ? 'Ask the office to check' : 'Send request to the office'} height={56} loading={busy} onPress={request} /> : null}
         {fromFound ? <Button label="Continue" variant="ghost" onPress={() => router.replace('/notify')} />
           : <Button label="Try a different email" variant="ghost" onPress={differentEmail} />}
       </View>
