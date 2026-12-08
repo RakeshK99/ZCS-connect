@@ -59,6 +59,21 @@ export function parseIsoDay(s: string): Date {
   return new Date(y!, m! - 1, d!);
 }
 
+/**
+ * A month as calendar rows: always 7 cells per week (Sunday first), null for the
+ * blank cells before the 1st and after the last day. Rendering whole rows keeps
+ * Saturday in its column on every screen width (a wrapped grid of 14.2857% cells
+ * can round to 6 per row on some phones).
+ */
+export function monthWeeks(year: number, month: number): (string | null)[][] {
+  const first = new Date(year, month, 1).getDay();
+  const days = new Date(year, month + 1, 0).getDate();
+  const cells: (string | null)[] = [...Array.from({ length: first }, () => null),
+    ...Array.from({ length: days }, (_, i) => isoDay(new Date(year, month, i + 1)))];
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+}
+
 export function fileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
