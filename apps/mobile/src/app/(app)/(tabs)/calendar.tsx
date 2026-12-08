@@ -1,4 +1,4 @@
-import { api, isStaff, isoDay, parseIsoDay, timeOfDay, type CalendarEvent } from '@zcs/core';
+import { api, isStaff, isoDay, monthWeeks, parseIsoDay, timeOfDay, type CalendarEvent } from '@zcs/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { CalendarPlus, CalendarRange, ChevronLeft, ChevronRight, ClipboardCheck, ExternalLink, Plus, Trophy, Users, UtensilsCrossed, Wallet, type LucideIcon } from 'lucide-react-native';
@@ -66,11 +66,7 @@ export default function CalendarScreen() {
   const to = view === 'month' ? new Date(month.getFullYear(), month.getMonth() + 1, 0) : new Date(Date.now() + 120 * 86_400_000);
   const events = useCalendar(from, to).data ?? [];
 
-  const cells = useMemo(() => {
-    const first = month.getDay();
-    const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-    return [...Array.from({ length: first }, () => null), ...Array.from({ length: days }, (_, i) => isoDay(new Date(month.getFullYear(), month.getMonth(), i + 1)))];
-  }, [month]);
+  const weeks = useMemo(() => monthWeeks(month.getFullYear(), month.getMonth()), [month]);
 
   const add = async (e: CalendarEvent) => {
     try {
@@ -135,9 +131,11 @@ export default function CalendarScreen() {
             <View style={{ flexDirection: 'row', paddingBottom: 4 }}>
               {DOW.map((d, i) => <Text key={i} style={{ flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '600', color: c.tx3 }}>{d}</Text>)}
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 2 }}>
-              {cells.map((day, i) => {
-                if (!day) return <View key={`e${i}`} style={{ width: `${100 / 7}%`, height: 46 }} />;
+            <View style={{ gap: 2 }}>
+              {weeks.map((week, w) => (
+              <View key={w} style={{ flexDirection: 'row' }}>
+              {week.map((day, i) => {
+                if (!day) return <View key={`e${i}`} style={{ flex: 1, height: 46 }} />;
                 const evs = events.filter((e) => occursOn(e, day));
                 const noSchool = evs.some((e) => e.no_school);
                 const hasEvent = evs.some((e) => !e.no_school);
@@ -147,7 +145,7 @@ export default function CalendarScreen() {
                 return (
                   <Pressable key={day} onPress={() => setSelected(day)} accessibilityRole="button" accessibilityState={{ selected: isSel }}
                     accessibilityLabel={`${parseIsoDay(day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}${noSchool ? ', no school' : ''}${evs.length ? `, ${evs.length} events` : ''}`}
-                    style={{ width: `${100 / 7}%`, height: 46, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 10, backgroundColor: noSchool ? c.sf2 : 'transparent' }}>
+                    style={{ flex: 1, height: 46, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 10, backgroundColor: noSchool ? c.sf2 : 'transparent' }}>
                     <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: isToday ? strong : 'transparent',
                       borderWidth: isSel && !isToday ? 2 : 0, borderColor: strong }}>
                       <Text style={{ fontSize: 15, fontWeight: isToday || isSel ? '700' : '400', color: isToday ? strongTx : wk ? c.tx3 : c.tx, textDecorationLine: noSchool ? 'line-through' : 'none' }}>{n}</Text>
@@ -156,6 +154,8 @@ export default function CalendarScreen() {
                   </Pressable>
                 );
               })}
+              </View>
+              ))}
             </View>
             <View style={{ flexDirection: 'row', gap: 16, paddingTop: 10, paddingHorizontal: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.link }} /><Text style={{ fontSize: 12, color: c.tx2 }}>Event</Text></View>
