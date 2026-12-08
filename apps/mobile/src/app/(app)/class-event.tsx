@@ -3,11 +3,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { api, isStaff, isoDay, parseIsoDay, parseTimeInput, timeOfDay, type CalendarEvent } from '@zcs/core';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Chip, H, IconButton, SectionLabel, Toggle } from '@/components/ui';
+import { MiniCalendar } from '@/components/MiniCalendar';
 import { useToast } from '@/components/Toast';
 import { useLinked } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
@@ -35,6 +36,7 @@ export default function ClassEvent() {
   const [end, setEnd] = useState(hm(editing?.end_time));
   const [location, setLocation] = useState(editing?.location ?? '');
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
 
   if (!staff || !classes.length) return <Redirect href="/calendar" />;
 
@@ -80,9 +82,15 @@ export default function ClassEvent() {
         <SectionLabel>When</SectionLabel>
         <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.sf, borderWidth: 1, borderColor: c.bdS, borderRadius: 12, paddingHorizontal: 4 }}>
           <IconButton icon={ChevronLeft} label="Day before" onPress={() => setDay(shift(day, -1))} />
-          <Text accessibilityLiveRegion="polite" style={{ flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '600', color: c.tx }}>{label}</Text>
+          {/* tap the date to pick it from a month calendar */}
+          <Pressable onPress={() => setPicking((v) => !v)} accessibilityRole="button" accessibilityLabel={`${label}. Choose a date`}
+            accessibilityState={{ expanded: picking }} style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            <CalendarDays size={18} color={c.link} />
+            <Text accessibilityLiveRegion="polite" style={{ fontSize: 17, fontWeight: '600', color: c.tx }}>{label}</Text>
+          </Pressable>
           <IconButton icon={ChevronRight} label="Day after" onPress={() => setDay(shift(day, 1))} />
         </View>
+        {picking ? <MiniCalendar value={day} onChange={(d) => { setDay(d); setPicking(false); }} /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 }}>
           <Text style={{ fontSize: 16, color: c.tx }}>All day</Text>
           <Toggle on={allDay} label="All day" onPress={() => setAllDay((v) => !v)} />
