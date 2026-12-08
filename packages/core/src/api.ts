@@ -53,9 +53,12 @@ export const api = {
   createPost: (db: SupabaseClient, input: {
     title: string; body: string; audience: AudienceItem[]; priority?: Priority; requireAck?: boolean;
     scheduledAt?: string | null; attachments?: { storage_path: string; kind: 'image' | 'pdf'; file_name: string; size_bytes: number; sort_order?: number }[];
+    /** Also email families: right away if they don't have the app, after 15 minutes if they haven't opened it. Off = app only. */
+    emailFamilies?: boolean;
   }) => rpc<{ id: string; recipients: number; scheduled: boolean }>(db, 'create_post', {
     p_title: input.title, p_body: input.body, p_audience: input.audience, p_priority: input.priority ?? 'normal',
     p_require_ack: input.requireAck ?? false, p_scheduled_at: input.scheduledAt ?? null, p_attachments: input.attachments ?? [],
+    p_email_families: input.emailFamilies ?? false,
   }),
   editPost: (db: SupabaseClient, postId: string, title: string, body: string) =>
     rpc<void>(db, 'edit_post', { p_post: postId, p_title: title, p_body: body }),

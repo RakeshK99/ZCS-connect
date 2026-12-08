@@ -21,6 +21,7 @@ export default function Compose() {
   const [body, setBody] = useState('');
   const [priority, setPriority] = useState<Priority>('normal');
   const [ack, setAck] = useState(false);
+  const [emailToo, setEmailToo] = useState(false);
   const [schedule, setSchedule] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [confirmEmergency, setConfirmEmergency] = useState(false);
@@ -53,7 +54,7 @@ export default function Compose() {
       }));
       const res = await api.createPost(supabase, {
         title: title.trim(), body: body.trim(), audience: chosen.map((a) => ({ type: a.type, id: a.id })), priority, requireAck: ack,
-        scheduledAt: schedule ? new Date(schedule).toISOString() : null, attachments,
+        scheduledAt: schedule ? new Date(schedule).toISOString() : null, attachments, emailFamilies: emailToo,
       });
       qc.invalidateQueries({ queryKey: ['recent-sends'] });
       router.push(`/posts/view?id=${res.id}`);
@@ -138,6 +139,13 @@ export default function Compose() {
           <label className="flex items-center gap-3 text-[15px] cursor-pointer">
             <input type="checkbox" className="size-5 accent-[#041E42]" checked={ack} onChange={(e) => setAck(e.target.checked)} />
             Ask families to confirm they&apos;ve read this
+          </label>
+          <label className="flex items-start gap-3 text-[15px] cursor-pointer">
+            <input type="checkbox" className="size-5 mt-0.5 accent-[#041E42]" checked={emailToo || priority === 'emergency'} disabled={priority === 'emergency'}
+              onChange={(e) => setEmailToo(e.target.checked)} />
+            <span>Also email families
+              <span className="block text-sm text-tx2">Off: app notification only. On: families without the app get an email now, and anyone who hasn&apos;t opened it gets one after 15 minutes. Emergency alerts always email.</span>
+            </span>
           </label>
           <ErrorNote error={error} />
           {confirmEmergency ? (

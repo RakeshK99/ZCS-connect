@@ -6,9 +6,9 @@ import * as Crypto from 'expo-crypto';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { CircleCheck, Clock, ImagePlus, Mic, Pin, Send, Siren, X } from 'lucide-react-native';
+import { CircleCheck, Clock, ImagePlus, Mail, Mic, Pin, Send, Siren, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Animated, Dimensions, Keyboard, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Animated, Dimensions, Keyboard, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chip, H, IconButton } from '@/components/ui';
 import { useAudiences } from '@/lib/hooks';
@@ -55,6 +55,7 @@ export default function Compose() {
   const [text, setText] = useState('');
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [ack, setAck] = useState(false);
+  const [emailToo, setEmailToo] = useState(false);
   const [important, setImportant] = useState(false);
   const [emergency, setEmergency] = useState(false);
   const [scheduled, setScheduled] = useState(false);
@@ -130,7 +131,7 @@ export default function Compose() {
       const attachments = await Promise.all(photos.map(async (p, i) => ({ ...(await upload(p, prefix)), sort_order: i })));
       const res = await api.createPost(supabase, {
         title, body, audience: [{ type: target.type, id: target.id }], priority, requireAck: ack,
-        scheduledAt: scheduled ? tomorrowAt7().toISOString() : null, attachments,
+        scheduledAt: scheduled ? tomorrowAt7().toISOString() : null, attachments, emailFamilies: emailToo,
       });
       qc.invalidateQueries({ queryKey: ['feed'] });
       if (res.scheduled) { router.back(); Alert.alert('Scheduled', 'Your post will go out tomorrow at 7:00 AM.'); }
@@ -192,6 +193,18 @@ export default function Compose() {
           ) : null}
         </View>
 
+        {/* App-only by default; email is the sender's choice (emergencies always email) */}
+        <Pressable accessibilityRole="switch" accessibilityState={{ checked: emailToo || emergency, disabled: emergency }}
+          accessibilityLabel="Also email families" accessibilityHint="Families without the app get an email now, and anyone who hasn't opened it gets one after 15 minutes"
+          disabled={emergency} onPress={() => setEmailToo((v) => !v)}
+          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: c.bd }}>
+          <Mail size={18} color={c.link} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.tx, fontSize: 14, fontWeight: '600' }}>Also email families</Text>
+            <Text style={{ color: c.tx2, fontSize: 12 }}>{emergency ? 'Emergency alerts always email' : emailToo ? 'No app yet: email now. Not opened: email after 15 min.' : 'Off: app notification only'}</Text>
+          </View>
+          <Switch value={emailToo || emergency} disabled={emergency} onValueChange={setEmailToo} trackColor={{ true: NAVY }} accessibilityElementsHidden importantForAccessibility="no" />
+        </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.bd }}>
           <IconButton icon={ImagePlus} label="Add photos" onPress={pickPhotos} />
           <IconButton icon={Mic} label="Dictate" onPress={() => { input.current?.focus(); Alert.alert('Dictate', 'Tap the microphone on your keyboard to dictate.'); }} />
