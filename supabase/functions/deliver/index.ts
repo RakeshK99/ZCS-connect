@@ -32,6 +32,8 @@ type Job = {
   priority: "normal" | "important" | "emergency";
   author: string | null;
   full_body: string | null;
+  /** the post was sent with "Also email" (posts only) */
+  email_families?: boolean;
 };
 
 type Result = {
@@ -148,10 +150,10 @@ async function sendPushBatch(jobs: Job[]): Promise<{ results: Result[]; fallback
     } else if (o.retry) {
       results.push({ ...base(j), status: "failed", detail: o.failed[0]?.detail ?? "push temporarily unavailable", retry: true, invalid_tokens: o.invalid });
     } else {
-      // every device failed for good: record it, prune dead tokens, and email instead
-      // (emergencies already have their own email job, so they don't get a second one)
+      // every device failed for good: record it, prune dead tokens, and email instead when the
+      // sender asked for email (emergencies already have their own email job, so no second one)
       results.push({ ...base(j), status: "failed", detail: o.failed[0]?.detail ?? "no working device", invalid_tokens: o.invalid });
-      if (j.priority !== "emergency") fallbackEmail.push({ ...j, action: "email", msg_id: null });
+      if (j.priority !== "emergency" && (j.job.kind === "message" || j.email_families)) fallbackEmail.push({ ...j, action: "email", msg_id: null });
     }
   });
   return { results, fallbackEmail };

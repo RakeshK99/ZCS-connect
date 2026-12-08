@@ -84,7 +84,32 @@ select pg_temp.check('a parent outside quiet hours gets the push now',
           and q.vt <= now() + interval '1 minute'));
 delete from pgmq.q_notify;
 
--- fallback: Sarah's push went out 20 minutes ago and she hasn't opened it
+-- ---------------------------------------------------------------- email only when asked (Dec 8)
+select pg_temp.check('a post is app-only unless the sender asks for email',
+  not (select email_families from public.posts where title = 'Library books'));
+insert into public.deliveries (post_id, person_id, channel, status, created_at)
+values ((select id from public.posts where title = 'Library books'), pg_temp.person('rakesh+sarah@syzygy.services'), 'push', 'sent', now() - interval '20 minutes');
+select private.queue_email_fallbacks();
+select pg_temp.check('no 15-minute email fallback for an app-only post',
+  not exists (select 1 from pgmq.q_notify q where q.message->>'channel' = 'email'));
+select pgmq.send('notify', jsonb_build_object('kind','post','post_id',(select id from public.posts where title = 'Library books'),
+  'person_id', pg_temp.person('mark.vandyke@example.com'), 'context','parent','channel','push'));
+insert into _jobs select pg_temp.claim_all();
+select pg_temp.check('a family without the app is not emailed for an app-only post',
+  (select bool_and(x->>'action' = 'skip' and x->>'reason' like 'no app installed%') from _jobs, jsonb_array_elements(j) x
+   where x->'job'->>'person_id' = pg_temp.person('mark.vandyke@example.com')::text));
+delete from public.deliveries where post_id = (select id from public.posts where title = 'Library books');
+delete from pgmq.q_notify; truncate _jobs;
+update public.posts set email_families = true where title = 'Library books';
+select pgmq.send('notify', jsonb_build_object('kind','post','post_id',(select id from public.posts where title = 'Library books'),
+  'person_id', pg_temp.person('mark.vandyke@example.com'), 'context','parent','channel','push'));
+insert into _jobs select pg_temp.claim_all();
+select pg_temp.check('with "Also email", a family without the app is emailed instead',
+  (select bool_and(x->>'action' = 'email' and (x->>'email_families')::boolean) from _jobs, jsonb_array_elements(j) x
+   where x->'job'->>'person_id' = pg_temp.person('mark.vandyke@example.com')::text));
+delete from pgmq.q_notify; truncate _jobs;
+
+-- fallback ("Also email" is on now): Sarah's push went out 20 minutes ago and she hasn't opened it
 insert into public.deliveries (post_id, person_id, channel, status, created_at)
 values ((select id from public.posts where title = 'Library books'), pg_temp.person('rakesh+sarah@syzygy.services'), 'push', 'sent', now() - interval '20 minutes'),
        ((select id from public.posts where title = 'Library books'), pg_temp.person('mark.vandyke@example.com'), 'push', 'sent', now() - interval '5 minutes');
