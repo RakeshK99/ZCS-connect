@@ -1,4 +1,4 @@
-import { initials, relativeTime, type FeedPost } from '@zcs/core';
+import { initials, plainText, relativeTime, type FeedPost } from '@zcs/core';
 import { router } from 'expo-router';
 import { Bookmark, ChevronRight, CircleAlert, CircleCheck, FileText, Pin, Siren } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
@@ -40,7 +40,7 @@ export function PostCard({ post, viewerIsAuthor }: { post: FeedPost; viewerIsAut
         {!post.read && !mine && !important ? <View accessibilityLabel="Unread" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.badge }} /> : null}
       </View>
       <Text style={{ fontFamily: font.heading, fontSize: 18, lineHeight: 22, color: c.tx }}>{post.title}</Text>
-      {post.body ? <Text numberOfLines={3} style={{ fontSize: 15, lineHeight: 21, color: c.tx2 }}>{post.body}</Text> : null}
+      {post.body ? <Text numberOfLines={3} style={{ fontSize: 15, lineHeight: 21, color: c.tx2 }}>{plainText(post.body)}</Text> : null}
       <AttachmentStrip attachments={post.attachments} compact />
       {showAck ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -73,7 +73,7 @@ export function EmergencyBanner({ post }: { post: FeedPost }) {
           Emergency · {post.author} · {relativeTime(post.sent_at)}
         </Text>
         <Text style={{ color: '#fff', fontFamily: font.heading, fontSize: 18, lineHeight: 22, marginVertical: 3 }}>{post.title}</Text>
-        {post.body ? <Text numberOfLines={2} style={{ color: '#fff', opacity: 0.92, fontSize: 14, lineHeight: 19 }}>{post.body}</Text> : null}
+        {post.body ? <Text numberOfLines={2} style={{ color: '#fff', opacity: 0.92, fontSize: 14, lineHeight: 19 }}>{plainText(post.body)}</Text> : null}
       </View>
       <ChevronRight size={20} color="#fff" style={{ alignSelf: 'center' }} />
     </Pressable>
