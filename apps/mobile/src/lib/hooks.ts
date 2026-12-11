@@ -10,6 +10,7 @@ export const keys = {
   reach: (id: string) => ['reach', id] as const,
   roster: (id: string) => ['roster', id] as const,
   audiences: () => ['audiences'] as const,
+  savedLinks: () => ['saved-links'] as const,
   prefs: (ctx: ContextKey | null) => ['prefs', ctx] as const,
   contacts: (student: string, ctx: ContextKey) => ['contacts', student, ctx] as const,
 };
@@ -80,6 +81,10 @@ export function useRoster(classId: string) {
 
 export function useAudiences(enabled: boolean) {
   return useQuery({ queryKey: keys.audiences(), queryFn: () => api.myAudiences(supabase), enabled, staleTime: 10 * 60_000 });
+}
+
+export function useSavedLinks(enabled: boolean) {
+  return useQuery({ queryKey: keys.savedLinks(), queryFn: () => api.savedLinks(supabase), enabled, staleTime: 5 * 60_000 });
 }
 
 export function useContacts(studentId: string | null, ctx: ContextKey) {

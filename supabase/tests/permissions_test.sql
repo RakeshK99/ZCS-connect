@@ -232,6 +232,16 @@ select pg_temp.check('unknown email is not linked', not (public.session_info()->
 select pg_temp.check('unknown email sees no students', (select count(*) = 0 from public.students));
 select pg_temp.check('unknown email sees no posts', (select count(*) = 0 from public.posts));
 
+-- ---------------------------------------------------------------- saved links (Dec 9)
+select pg_temp.as_user('rakesh+office@syzygy.services');
+select public.save_link('Weekly newsletter', 'https://example.org/news');
+select pg_temp.check('staff can save a link and see it', (select count(*) = 1 from public.saved_links));
+select pg_temp.as_user('rakesh+sarah@syzygy.services');
+select pg_temp.check('another person cannot see that link', (select count(*) = 0 from public.saved_links));
+do $$ begin perform public.save_link('Mine', 'https://example.org'); raise exception 'parent saved a link';
+exception when insufficient_privilege then null; end $$;
+select pg_temp.check('a parent cannot save links', true);
+
 reset role;
 select name || ': PASS' as result from _t;
 rollback;

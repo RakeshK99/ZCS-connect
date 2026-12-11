@@ -1,15 +1,16 @@
 // Quick compose sheet (design option B): one-tap toggles and a big Send button so
 // a teacher can post in under 30 seconds. The server re-checks every audience.
 import { useQueryClient } from '@tanstack/react-query';
-import { api, isStaff, type AudienceOption, type Priority } from '@zcs/core';
+import { api, isStaff, plainText, type AudienceOption, type Priority } from '@zcs/core';
 import * as Crypto from 'expo-crypto';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { CircleCheck, Clock, ImagePlus, Mail, Mic, Pin, Send, Siren, X } from 'lucide-react-native';
+import { CircleCheck, Clock, ImagePlus, Link2, Mail, Pin, Send, Siren, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Dimensions, Keyboard, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinkPicker } from '@/components/LinkPicker';
 import { SchedulePicker, sendAtLabel } from '@/components/SchedulePicker';
 import { Chip, H, IconButton } from '@/components/ui';
 import { useAudiences } from '@/lib/hooks';
@@ -23,6 +24,8 @@ type Photo = { uri: string; width: number; height: number; mime: string; size: n
 function splitTitle(text: string) {
   const trimmed = text.trim();
   const [first = '', ...rest] = trimmed.split('\n');
+  // a link in the first line stays in the body (titles are plain text)
+  if (plainText(first) !== first) return { title: plainText(first).trim().slice(0, 90), body: trimmed };
   if (first.length <= 90) return { title: first.trim(), body: rest.join('\n').trim() || '' };
   const cut = first.lastIndexOf(' ', 80);
   return { title: `${first.slice(0, cut > 40 ? cut : 80).trim()}…`, body: trimmed };
@@ -54,6 +57,8 @@ export default function Compose() {
   const [emergency, setEmergency] = useState(false);
   const [sendAt, setSendAt] = useState<Date | null>(null);
   const [picking, setPicking] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const cursor = useRef({ start: 0, end: 0 });
   const [sending, setSending] = useState(false);
   const input = useRef<TextInput>(null);
   const y = useRef(new Animated.Value(Dimensions.get('window').height)).current;
@@ -165,14 +170,26 @@ export default function Compose() {
               <Siren size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Emergency alert · bypasses quiet hours</Text>
             </View>
           ) : null}
+          {linking ? (
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
+              <LinkPicker onClose={() => setLinking(false)} onInsert={(markup) => {
+                const { start, end } = cursor.current;
+                const before = text.slice(0, start), after = text.slice(end);
+                const pad = before && !/\s$/.test(before) ? ' ' : '';
+                setText(`${before}${pad}${markup}${after && !/^\s/.test(after) ? ' ' : ''}${after}`);
+                setLinking(false);
+              }} />
+            </ScrollView>
+          ) : null}
           {picking ? (
             <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
               <SchedulePicker value={sendAt} onDone={(d) => { setSendAt(d); setPicking(false); }} />
             </ScrollView>
           ) : null}
-          <TextInput ref={input} value={text} onChangeText={setText} multiline autoFocus placeholder="What do families need to know?"
+          <TextInput ref={input} value={text} onChangeText={setText} multiline
+            onSelectionChange={(e) => { cursor.current = e.nativeEvent.selection; }} autoFocus placeholder="What do families need to know?"
             placeholderTextColor={c.tx3} accessibilityLabel="Post text. The first line becomes the title." maxLength={10000}
-            style={{ flex: 1, color: c.tx, fontSize: 19, lineHeight: 27, textAlignVertical: 'top', display: picking ? 'none' : 'flex' }} />
+            style={{ flex: 1, color: c.tx, fontSize: 19, lineHeight: 27, textAlignVertical: 'top', display: picking || linking ? 'none' : 'flex' }} />
           {photos.length ? (
             <ScrollView horizontal style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
               {photos.map((p, i) => (
@@ -186,7 +203,7 @@ export default function Compose() {
               ))}
             </ScrollView>
           ) : null}
-          {sendAt && !picking ? (
+          {sendAt && !picking && !linking ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 6 }}>
               <Clock size={14} color={c.link} /><Text style={{ fontSize: 13, fontWeight: '600', color: c.link }}>Scheduled for {sendAtLabel(sendAt)}</Text>
             </View>
@@ -207,10 +224,11 @@ export default function Compose() {
         </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.bd }}>
           <IconButton icon={ImagePlus} label="Add photos" onPress={pickPhotos} />
-          <IconButton icon={Mic} label="Dictate" onPress={() => { input.current?.focus(); Alert.alert('Dictate', 'Tap the microphone on your keyboard to dictate.'); }} />
+          <IconButton icon={Link2} label="Add a link" bg={linking ? c.tint : undefined}
+            onPress={() => { Keyboard.dismiss(); setPicking(false); setLinking((v) => !v); }} />
           {/* "Send later" spelled out: a bare clock icon read as "add to calendar" in the pilot */}
           <Pressable accessibilityRole="button" accessibilityLabel={sendAt ? `Scheduled for ${sendAtLabel(sendAt)}. Change` : 'Send later'}
-            disabled={emergency} onPress={() => { Keyboard.dismiss(); setPicking((v) => !v); }}
+            disabled={emergency} onPress={() => { Keyboard.dismiss(); setLinking(false); setPicking((v) => !v); }}
             style={{ height: 44, paddingHorizontal: 10, borderRadius: 22, backgroundColor: sendAt || picking ? c.tint : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 6, opacity: emergency ? 0.4 : 1 }}>
             <Clock size={20} color={c.link} /><Text style={{ color: c.link, fontSize: 13, fontWeight: '600' }}>{sendAt ? 'Scheduled' : 'Send later'}</Text>
           </Pressable>

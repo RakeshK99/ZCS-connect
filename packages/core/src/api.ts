@@ -3,7 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   AudienceItem, AudienceOption, CalendarEvent, Contact, ContextKey, FeedPost, Message, NotificationPrefs,
-  PostReach, Priority, RosterStudent, SessionInfo, ThreadSummary,
+  PostReach, Priority, RosterStudent, SavedLink, SessionInfo, ThreadSummary,
 } from './types';
 
 export class ApiError extends Error {
@@ -116,6 +116,14 @@ export const api = {
   registerDevice: (db: SupabaseClient, token: string, platform: 'ios' | 'android' | 'web') =>
     rpc<void>(db, 'register_device', { p_token: token, p_platform: platform }),
   unregisterDevice: (db: SupabaseClient, token: string) => rpc<void>(db, 'unregister_device', { p_token: token }),
+  /** My saved links (staff): one tap to put a link I share often into a post. */
+  savedLinks: async (db: SupabaseClient): Promise<SavedLink[]> => {
+    const { data, error } = await db.from('saved_links').select('id, label, url').order('label');
+    if (error) throw new ApiError(friendly(error.message), error.code);
+    return (data ?? []) as SavedLink[];
+  },
+  saveLink: (db: SupabaseClient, label: string, url: string) => rpc<string>(db, 'save_link', { p_label: label, p_url: url }),
+  deleteSavedLink: (db: SupabaseClient, id: string) => rpc<void>(db, 'delete_saved_link', { p_id: id }),
   prefs: async (db: SupabaseClient, personId: string, context: ContextKey): Promise<NotificationPrefs> => {
     const { data, error } = await db.from('notification_prefs').select('*').eq('person_id', personId).eq('context', context).maybeSingle();
     if (error) throw new ApiError(friendly(error.message), error.code);

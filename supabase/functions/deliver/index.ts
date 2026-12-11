@@ -163,9 +163,23 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
+// Same link format as the app (@zcs/core links.ts): [words](https://…) and bare web addresses.
+const LINK_RE = /\[([^\]\n]{1,200})\]\((https?:\/\/[^\s()<>]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g;
+function linkedHtml(text: string) {
+  let out = "", last = 0;
+  for (const m of text.matchAll(LINK_RE)) {
+    const i = m.index ?? 0;
+    out += escapeHtml(text.slice(last, i));
+    const href = m[2] ?? m[3]!;
+    out += `<a href="${escapeHtml(href)}" style="color:#1F5FBF">${escapeHtml(m[1] ?? href)}</a>`;
+    last = i + m[0].length;
+  }
+  return (out + escapeHtml(text.slice(last))).replace(/\n/g, "<br>");
+}
+
 function emailHtml(j: Job) {
   const emergency = j.priority === "emergency";
-  const body = escapeHtml(j.full_body ?? j.body).replace(/\n/g, "<br>");
+  const body = linkedHtml(j.full_body ?? j.body);
   const link = `${APP_LINK_BASE}${j.route}`;
   return `<!doctype html><html><body style="margin:0;background:#F5F7F9;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#111C2C">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">

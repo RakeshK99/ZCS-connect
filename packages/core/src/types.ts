@@ -221,3 +221,10 @@ export interface NotificationPrefs {
   quiet_start: string | null;
   quiet_end: string | null;
 }
+
+/** A link a staff member saved to insert into posts in one tap. */
+export interface SavedLink {
+  id: string;
+  label: string;
+  url: string;
+}
