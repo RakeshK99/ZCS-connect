@@ -10,6 +10,7 @@ import { CircleCheck, Clock, ImagePlus, Mail, Mic, Pin, Send, Siren, X } from 'l
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, Dimensions, Keyboard, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SchedulePicker, sendAtLabel } from '@/components/SchedulePicker';
 import { Chip, H, IconButton } from '@/components/ui';
 import { useAudiences } from '@/lib/hooks';
 import { useSession } from '@/lib/session';
@@ -18,13 +19,6 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { font, MAIZE, NAVY, RED } from '@/theme/tokens';
 
 type Photo = { uri: string; width: number; height: number; mime: string; size: number };
-
-function tomorrowAt7() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(7, 0, 0, 0);
-  return d;
-}
 
 function splitTitle(text: string) {
   const trimmed = text.trim();
@@ -58,7 +52,8 @@ export default function Compose() {
   const [emailToo, setEmailToo] = useState(false);
   const [important, setImportant] = useState(false);
   const [emergency, setEmergency] = useState(false);
-  const [scheduled, setScheduled] = useState(false);
+  const [sendAt, setSendAt] = useState<Date | null>(null);
+  const [picking, setPicking] = useState(false);
   const [sending, setSending] = useState(false);
   const input = useRef<TextInput>(null);
   const y = useRef(new Animated.Value(Dimensions.get('window').height)).current;
@@ -118,7 +113,7 @@ export default function Compose() {
   const toggleEmergency = () => {
     if (emergency) return setEmergency(false);
     Alert.alert('Send as an emergency alert?', 'Emergency alerts bypass quiet hours and go out by notification and email right away. Use only for safety and closures.',
-      [{ text: 'Cancel', style: 'cancel' }, { text: 'Mark as emergency', style: 'destructive', onPress: () => { setEmergency(true); setScheduled(false); } }]);
+      [{ text: 'Cancel', style: 'cancel' }, { text: 'Mark as emergency', style: 'destructive', onPress: () => { setEmergency(true); setSendAt(null); setPicking(false); } }]);
   };
 
   const send = async () => {
@@ -131,10 +126,10 @@ export default function Compose() {
       const attachments = await Promise.all(photos.map(async (p, i) => ({ ...(await upload(p, prefix)), sort_order: i })));
       const res = await api.createPost(supabase, {
         title, body, audience: [{ type: target.type, id: target.id }], priority, requireAck: ack,
-        scheduledAt: scheduled ? tomorrowAt7().toISOString() : null, attachments, emailFamilies: emailToo,
+        scheduledAt: sendAt ? sendAt.toISOString() : null, attachments, emailFamilies: emailToo,
       });
       qc.invalidateQueries({ queryKey: ['feed'] });
-      if (res.scheduled) { router.back(); Alert.alert('Scheduled', 'Your post will go out tomorrow at 7:00 AM.'); }
+      if (res.scheduled && sendAt) { router.back(); Alert.alert('Scheduled', `Your post will go out ${sendAtLabel(sendAt).replace(/^(\w)/, (x) => x.toLowerCase())}.`); }
       else router.replace(`/reach/${res.id}`);
     } catch (e) {
       Alert.alert("Couldn't send", (e as Error).message);
@@ -143,7 +138,7 @@ export default function Compose() {
     }
   };
 
-  const sendLabel = scheduled ? 'Schedule for tomorrow, 7:00 AM' : emergency ? 'Send emergency alert' : families ? `Send to ${families} families` : 'Send';
+  const sendLabel = sendAt ? `Schedule for ${sendAtLabel(sendAt)}` : emergency ? 'Send emergency alert' : families ? `Send to ${families} families` : 'Send';
 
   return (
     // The sheet is 660pt tall at most and shrinks to fit between the status bar and the
@@ -170,9 +165,14 @@ export default function Compose() {
               <Siren size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Emergency alert · bypasses quiet hours</Text>
             </View>
           ) : null}
+          {picking ? (
+            <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
+              <SchedulePicker value={sendAt} onDone={(d) => { setSendAt(d); setPicking(false); }} />
+            </ScrollView>
+          ) : null}
           <TextInput ref={input} value={text} onChangeText={setText} multiline autoFocus placeholder="What do families need to know?"
             placeholderTextColor={c.tx3} accessibilityLabel="Post text. The first line becomes the title." maxLength={10000}
-            style={{ flex: 1, color: c.tx, fontSize: 19, lineHeight: 27, textAlignVertical: 'top' }} />
+            style={{ flex: 1, color: c.tx, fontSize: 19, lineHeight: 27, textAlignVertical: 'top', display: picking ? 'none' : 'flex' }} />
           {photos.length ? (
             <ScrollView horizontal style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
               {photos.map((p, i) => (
@@ -186,9 +186,9 @@ export default function Compose() {
               ))}
             </ScrollView>
           ) : null}
-          {scheduled ? (
+          {sendAt && !picking ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 6 }}>
-              <Clock size={14} color={c.link} /><Text style={{ fontSize: 13, fontWeight: '600', color: c.link }}>Scheduled for tomorrow, 7:00 AM</Text>
+              <Clock size={14} color={c.link} /><Text style={{ fontSize: 13, fontWeight: '600', color: c.link }}>Scheduled for {sendAtLabel(sendAt)}</Text>
             </View>
           ) : null}
         </View>
@@ -208,8 +208,12 @@ export default function Compose() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: c.bd }}>
           <IconButton icon={ImagePlus} label="Add photos" onPress={pickPhotos} />
           <IconButton icon={Mic} label="Dictate" onPress={() => { input.current?.focus(); Alert.alert('Dictate', 'Tap the microphone on your keyboard to dictate.'); }} />
-          <IconButton icon={Clock} label={scheduled ? 'Send now instead' : 'Schedule for tomorrow 7:00 AM'} bg={scheduled ? c.tint : undefined}
-            onPress={() => { if (!emergency) setScheduled((s) => !s); }} />
+          {/* "Send later" spelled out: a bare clock icon read as "add to calendar" in the pilot */}
+          <Pressable accessibilityRole="button" accessibilityLabel={sendAt ? `Scheduled for ${sendAtLabel(sendAt)}. Change` : 'Send later'}
+            disabled={emergency} onPress={() => { Keyboard.dismiss(); setPicking((v) => !v); }}
+            style={{ height: 44, paddingHorizontal: 10, borderRadius: 22, backgroundColor: sendAt || picking ? c.tint : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 6, opacity: emergency ? 0.4 : 1 }}>
+            <Clock size={20} color={c.link} /><Text style={{ color: c.link, fontSize: 13, fontWeight: '600' }}>{sendAt ? 'Scheduled' : 'Send later'}</Text>
+          </Pressable>
           <Pressable accessibilityRole="switch" accessibilityState={{ checked: ack }} accessibilityLabel="Ask families to confirm they read this" onPress={() => setAck((a) => !a)}
             style={{ height: 44, paddingHorizontal: 12, borderRadius: 22, backgroundColor: ack ? c.tint : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <CircleCheck size={20} color={c.link} /><Text style={{ color: c.link, fontSize: 13, fontWeight: '600' }}>Confirm read</Text>
