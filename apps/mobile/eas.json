@@ -42,6 +42,10 @@
       "ios": {
         "appleTeamId": "B8DZJ77GAH",
         "ascAppId": "6825599860"
+      },
+      "android": {
+        "track": "internal",
+        "releaseStatus": "completed"
       }
     },
     "production": {
@@ -51,7 +55,7 @@
       },
       "android": {
         "track": "internal",
-        "releaseStatus": "draft"
+        "releaseStatus": "completed"
       }
     }
   }
