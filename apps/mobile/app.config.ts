@@ -7,6 +7,9 @@ const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? 'sb_publishable_urP
 // EAS project @rakesh.vk/zcs-connect (move to a ZCS-owned Expo account before launch).
 const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID ?? 'fa7ca4a7-40d6-42f9-9514-e3e09e0e3358';
 const EAS_OWNER = process.env.EAS_OWNER ?? 'rakesh.vk';
+// Firebase config for Android push (FCM): the GOOGLE_SERVICES_JSON file variable on EAS
+// (npx eas-cli env:create --name GOOGLE_SERVICES_JSON --type file ...). Not committed.
+const GOOGLE_SERVICES = process.env.GOOGLE_SERVICES_JSON;
 
 const config: ExpoConfig = {
   name: 'ZCS Connect',
@@ -38,6 +41,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'org.zcs.connect',
+    ...(GOOGLE_SERVICES ? { googleServicesFile: GOOGLE_SERVICES } : {}),
     adaptiveIcon: {
       backgroundColor: '#041E42',
       foregroundImage: './assets/android-icon-foreground.png',

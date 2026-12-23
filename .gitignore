@@ -15,3 +15,7 @@ coverage/
 .vercel
 playground-dist/
 apps/console/out/
+
+# Android Firebase config and Play service-account keys: kept in EAS, never committed
+google-services.json
+*service-account*.json
